@@ -1,0 +1,23 @@
+### register
+POST http://localhost:1000/api/auth/register
+Content-Type: application/json
+
+{
+"username":"admin",
+"password":"admin"
+}
+
+### login
+POST http://localhost:1000/api/auth/login
+Content-Type: application/json
+
+{
+"username":"admin",
+"password":"admin"
+}
+
+
+### me
+GET http://localhost:1000/api/auth/me
+Content-Type: application/json
+Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjk1NzY5MzcwMTcxOTA0NSIsImV4cCI6MTc3OTg2NTkxOH0.XqMSlLI2cRHr3xy_P2eou4ikBHiRMfTZkGITKRkrroU
