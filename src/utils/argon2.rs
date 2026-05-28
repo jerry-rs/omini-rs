@@ -34,6 +34,8 @@ mod tests{
     fn test_argon2_password_()  {
         let password = "admin";
         let h_password = hash_password(password.as_bytes()).unwrap();
+        eprintln!("h_password: {}", h_password);
+        eprintln!("jif: {}", jiff::Timestamp::now());
         assert_eq!(true,verify_password(password.as_bytes(), h_password.as_str()).unwrap());
     }
 }

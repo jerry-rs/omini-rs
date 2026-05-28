@@ -1,13 +1,14 @@
 use crate::state::AppState;
 use axum::Router;
 use axum::routing::{get, post};
-use crate::handlers::auth::{login_handler, register_handler};
+use crate::handlers::auth::{login_handler, me_handler, register_handler};
 
 
 
 fn build_protected_routers() -> Router<AppState> {
     Router::new()
         .route("/api/v1/auth/logout",post(|| async { "/api/v1/auth/logout" }))
+        .route("/api/v1/auth/me",get(me_handler))
 }
 
 fn build_public_routers() -> Router<AppState> {
@@ -19,6 +20,7 @@ fn build_public_routers() -> Router<AppState> {
 
 pub(crate) fn build_global_routers(state: AppState) -> Router {
     Router::new()
+        .merge(build_protected_routers())
         .merge(build_public_routers())
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .layer(tower_http::cors::CorsLayer::permissive())

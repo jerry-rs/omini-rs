@@ -224,6 +224,9 @@ pub(crate) struct UserRole {
 
     #[belongs_to(key = role_id, references = id)]
     pub(crate) role: toasty::BelongsTo<Role>,
+
+    #[belongs_to(key = role_id, references = role_id)]
+    pub(crate) role_menu: toasty::BelongsTo<RoleMenu>,
 }
 
 // ==========================================

@@ -5,7 +5,9 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub(crate) enum AppError {
-    #[error("Account Error")]
+    #[error("Account Perms Error")]
+    AccountPermsError,
+    #[error("Account No Found Error")]
     AccountNoFoundError,
     #[error("Account Create Error")]
     AccountCreateError,
@@ -19,12 +21,20 @@ pub(crate) enum AppError {
     TokenEncodeError,
     #[error("Token Decode Error")]
     TokenDecodeError,
+    #[error("Token Invalid Error")]
+    TokenInvalidError,
     #[error("Password Hash Error")]
     PasswordHashError(#[from] argon2::password_hash::Error),
 }
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
         match self {
+            AppError::AccountPermsError => ApiResponse::error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
+                "账户权限不存在",
+            )
+            .into_response(),
             AppError::AccountNoFoundError => ApiResponse::error(
                 StatusCode::NOT_FOUND,
                 StatusCode::NOT_FOUND.as_u16(),
@@ -65,6 +75,12 @@ impl IntoResponse for AppError {
                 StatusCode::INTERNAL_SERVER_ERROR,
                 StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
                 "Token解码失败",
+            )
+            .into_response(),
+            AppError::TokenInvalidError => ApiResponse::error(
+                StatusCode::BAD_REQUEST,
+                StatusCode::BAD_REQUEST.as_u16(),
+                "Token无效",
             )
             .into_response(),
             AppError::PasswordHashError(_) => ApiResponse::error(

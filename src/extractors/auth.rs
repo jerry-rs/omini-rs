@@ -91,3 +91,30 @@ pub(crate) struct AuthPayload {
     /// 用户UID
     pub(crate) uid: String,
 }
+
+impl<S> FromRequestParts<S> for AuthPayload
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        // Extract the token from the authorization header
+        let TypedHeader(Authorization(bearer)) = parts
+            .extract::<TypedHeader<Authorization<Bearer>>>()
+            .await
+            .map_err(|_| AppError::TokenInvalidError)?;
+        // Decode the user data
+        let claims = AccessClaims::decode(bearer.token())
+            .map_err(|_| AppError::TokenInvalidError)?
+            .claims;
+
+        Ok(
+            Self{
+                uid: claims.sub,
+            }
+        )
+    }
+}
+
+
+

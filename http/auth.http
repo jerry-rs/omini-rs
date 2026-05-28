@@ -1,5 +1,7 @@
+
+
 ### register
-POST http://localhost:1000/api/auth/register
+POST http://localhost:1000/{{apiBase}}/auth/register
 Content-Type: application/json
 
 {
@@ -8,7 +10,7 @@ Content-Type: application/json
 }
 
 ### login
-POST http://localhost:1000/api/auth/login
+POST http://localhost:1000/{{apiBase}}/auth/login
 Content-Type: application/json
 
 {
@@ -17,7 +19,9 @@ Content-Type: application/json
 }
 
 
+> {% client.global.set("auth_token", response.body.data.access_token); %}
+
 ### me
-GET http://localhost:1000/api/auth/me
+GET http://localhost:1000/{{apiBase}}/auth/me
 Content-Type: application/json
-Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjk1NzY5MzcwMTcxOTA0NSIsImV4cCI6MTc3OTg2NTkxOH0.XqMSlLI2cRHr3xy_P2eou4ikBHiRMfTZkGITKRkrroU
+Authorization: Bearer {{auth_token}}

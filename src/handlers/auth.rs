@@ -1,7 +1,6 @@
 use crate::error::AppError;
-use crate::extractors::auth::{AccessClaims, RefreshClaims};
+use crate::extractors::auth::{AccessClaims, AuthPayload, RefreshClaims};
 use crate::handlers::ApiResponse;
-use crate::models::User;
 use crate::state::AppState;
 use crate::utils::id::IdPrefix;
 use axum::extract::State;
@@ -10,7 +9,6 @@ use axum::response::IntoResponse;
 use jiff::ToSpan;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-
 
 /// login
 #[derive(Deserialize)]
@@ -66,7 +64,7 @@ pub(crate) async fn login_handler(
         jti: crate::utils::id::generate_uuid_v7_with_prefix(IdPrefix::JTI),
         typ: "access".to_string(),
     })
-    .map_err(|_| AppError::TokenEncodeError)?;
+        .map_err(|_| AppError::TokenEncodeError)?;
 
     let refresh_token = RefreshClaims::encode(&RefreshClaims {
         iss: "omini".to_string(),
@@ -79,7 +77,7 @@ pub(crate) async fn login_handler(
         jti: crate::utils::id::generate_uuid_v7_with_prefix(IdPrefix::JTI),
         typ: "refresh".to_string(),
     })
-    .map_err(|_| AppError::TokenEncodeError)?;
+        .map_err(|_| AppError::TokenEncodeError)?;
 
     Ok(ApiResponse::success(
         StatusCode::OK.as_u16(),
@@ -93,8 +91,6 @@ pub(crate) async fn login_handler(
         },
     ))
 }
-
-
 
 /// register
 #[derive(Deserialize)]
@@ -124,7 +120,7 @@ pub(crate) async fn register_handler(
         .map_err(|e| AppError::PasswordHashError(e))?;
     let uid = crate::utils::id::generate_uuid_v7_with_prefix(IdPrefix::User);
     let now = jiff::Timestamp::now();
-    User::create()
+    crate::models::User::create()
         .uid(uid.clone())
         .username(payload.username)
         .password(hash_password)
@@ -152,4 +148,57 @@ pub(crate) async fn register_handler(
             created_at: now,
         },
     ))
+}
+
+/// me
+#[derive(Serialize)]
+pub(crate) struct MeResponse {
+    pub(crate) uid: String,
+    pub(crate) username: String,
+    pub(crate) nickname: Option<String>,
+    pub(crate) avatar: Option<String>,
+    pub(crate) email: Option<String>,
+    pub(crate) phone: Option<String>,
+    pub(crate) roles: Vec<String>,
+    pub(crate) perms: Vec<String>,
+}
+
+pub(crate) async fn me_handler(
+    State(mut state): State<AppState>,
+    payload: AuthPayload,
+) -> Result<impl IntoResponse, AppError> {
+    let user = crate::models::User::get_by_uid(&mut state.pool, &payload.uid)
+        .await
+        .map_err(|_| AppError::AccountNoFoundError)?;
+
+    let roles = crate::models::User::filter_by_uid(&payload.uid)
+        .user_roles()
+        .role()
+        .exec(&mut state.pool)
+        .await
+        .map_err(|_|AppError::AccountNoFoundError)?
+        .iter()
+        .map(|r|r.role_code.clone())
+        .collect();
+
+    let perms = user.user_roles()
+        .role_menu()
+        .menu()
+        .exec(&mut state.pool)
+        .await
+        .map_err(|_|AppError::AccountPermsError)?
+        .iter()
+        .map(|m|m.perms.clone().unwrap_or_default())
+        .collect::<Vec<_>>();
+
+    Ok(ApiResponse::success(StatusCode::OK.as_u16(), MeResponse {
+        uid: user.uid,
+        username: user.username,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        email: user.email,
+        phone: user.phone,
+        roles,
+        perms
+    }))
 }
