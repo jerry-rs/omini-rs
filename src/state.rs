@@ -1,5 +1,5 @@
 
 #[derive(Clone, Debug)]
 pub(crate) struct AppState{
-    pub(crate) pool: toasty::Db,
+    pub(crate) pool: sqlx::SqlitePool,
 }

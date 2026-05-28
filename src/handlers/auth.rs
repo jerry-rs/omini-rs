@@ -33,7 +33,14 @@ pub(crate) async fn login_handler(
     State(mut state): State<AppState>,
     axum::Json(payload): axum::Json<LoginRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let user = crate::models::User::get_by_username(&mut state.pool, &payload.username)
+    let u =  sqlx::query_as::<_,crate::models::User>(
+        r#"select
+        * from sys_user
+        where username=$1
+       "#
+    )
+        .bind(payload.username)
+        .fetch_optional(&mut state.pool)
         .await
         .map_err(|_| AppError::AccountNoFoundError)?;
 
@@ -178,35 +185,34 @@ pub(crate) async fn me_handler(
         .role()
         .exec(&mut state.pool)
         .await
-        .map_err(|_|AppError::AccountNoFoundError)?
+        .map_err(|_| AppError::AccountNoFoundError)?
         .iter()
-        .map(|r|r.role_code.clone())
+        .map(|r| r.role_code.clone())
         .collect();
 
-    let menus = user.user_roles()
+    let menus = user
+        .user_roles()
         .role_menu()
         .menu()
         .filter_by_parent_id(None)
         .exec(&mut state.pool)
         .await
-        .map_err(|_|AppError::AccountPermsError)?;
+        .map_err(|_| AppError::AccountPermsError)?;
 
+    let perms = menus.iter().map(|m| m.perms.clone()).collect::<Vec<_>>();
 
-    let perms = menus
-        .iter()
-        .map(|m|m.perms.clone())
-        .collect::<Vec<_>>();
-
-
-    Ok(ApiResponse::success(StatusCode::OK.as_u16(), MeResponse {
-        uid: user.uid,
-        username: user.username,
-        nickname: user.nickname,
-        avatar: user.avatar,
-        email: user.email,
-        phone: user.phone,
-        roles,
-        perms,
-        menus
-    }))
+    Ok(ApiResponse::success(
+        StatusCode::OK.as_u16(),
+        MeResponse {
+            uid: user.uid,
+            username: user.username,
+            nickname: user.nickname,
+            avatar: user.avatar,
+            email: user.email,
+            phone: user.phone,
+            roles,
+            perms,
+            menus,
+        },
+    ))
 }

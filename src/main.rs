@@ -9,12 +9,12 @@ use tracing_subscriber::util::SubscriberInitExt;
 mod config;
 
 mod error;
-mod routers;
-mod state;
-mod utils;
 mod extractors;
 mod handlers;
 mod models;
+mod routers;
+mod state;
+mod utils;
 
 async fn shutdown_signal() {
     let ctrl_c = async {
@@ -60,32 +60,23 @@ async fn main() {
     info!("success to init app config: {:?}", &app_config);
 
 
-    // if let Err(e) = std::fs::remove_file("./omini.db"){
-    //     error!("{}",e);
-    // }else{
-    //     info!("success to remove file ./omini.db");
-    // }
-
-    let pool = match toasty::Db::builder()
-        .models(toasty::models!(crate::*))
-        .connect("sqlite:./omini.db")
-        .await{
-        Ok(p) => p,
-        Err(e) =>{
-            error!("{}",e);
+    let pool = match sqlx::SqlitePool::connect("sqlite::memory:").await {
+        Ok(pool) => pool,
+        Err(e) => {
+            error!("{}", e);
             return;
         }
     };
 
-    //这个才是自动建库，建表
-    if let Err(e) = pool.push_schema().await{
-        error!("{}",e); // 数据表已经存在会报错，但是是正常的，应该继续
+    if let Err(e) = sqlx::raw_sql(include_str!("../sql/sqlite_tables.sql"))
+        .execute(&pool)
+        .await
+    {
+        error!("{}", e);
+        return;
     }
 
-
-    let app_state = AppState {
-        pool,
-    };
+    let app_state = AppState { pool };
     info!("success to init app state");
 
     let app_listener =
