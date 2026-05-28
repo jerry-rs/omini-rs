@@ -60,9 +60,11 @@ async fn main() {
     info!("success to init app config: {:?}", &app_config);
 
 
-    if let Err(e) = std::fs::remove_file("./omini.db"){
-        error!("{}",e);
-    }
+    // if let Err(e) = std::fs::remove_file("./omini.db"){
+    //     error!("{}",e);
+    // }else{
+    //     info!("success to remove file ./omini.db");
+    // }
 
     let pool = match toasty::Db::builder()
         .models(toasty::models!(crate::*))
@@ -75,17 +77,11 @@ async fn main() {
         }
     };
 
-    // if let Err(e) =  pool.reset_db().await {
-    //     error!("{}",e);
-    //     return;
-    // }
-    // std::thread::sleep(std::time::Duration::from_secs(3));
-
     //这个才是自动建库，建表
     if let Err(e) = pool.push_schema().await{
-        error!("{}",e);
-        return;
+        error!("{}",e); // 数据表已经存在会报错，但是是正常的，应该继续
     }
+
 
     let app_state = AppState {
         pool,

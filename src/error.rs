@@ -5,89 +5,72 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub(crate) enum AppError {
-    #[error("Wrong Credentials")]
-    WrongCredentials,
-    #[error("Missing Credentials")]
-    MissingCredentials,
-    #[error("Token Creation")]
-    TokenCreation,
-    #[error("Invalid Token")]
-    InvalidToken,
-    #[error("Token Generate Error")]
-    TokenGenerateError,
-    #[error("Hash Password Error")]
-    PasswordHashError,
-    #[error("Verified Password Error")]
-    PasswordVerifiedError,
-    #[error("Snowflake Error")]
-    IdgeneratorError(#[from] idgenerator::OptionError),
-    #[error("Create User Error")]
-    UserCreateError,
-    #[error("Get User Error")]
-    UserGetError(#[from] toasty::Error),
+    #[error("Account Error")]
+    AccountNoFoundError,
+    #[error("Account Create Error")]
+    AccountCreateError,
+    #[error("Account Password Error")]
+    AccountPasswordError,
+    #[error("Account Disabled Error")]
+    AccountDisabledError,
+    #[error("Account Locked Error")]
+    AccountLockedError,
+    #[error("Token Encode Error")]
+    TokenEncodeError,
+    #[error("Token Decode Error")]
+    TokenDecodeError,
+    #[error("Password Hash Error")]
+    PasswordHashError(#[from] argon2::password_hash::Error),
 }
-
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
         match self {
-            AppError::WrongCredentials => ApiResponse::error(
+            AppError::AccountNoFoundError => ApiResponse::error(
+                StatusCode::NOT_FOUND,
+                StatusCode::NOT_FOUND.as_u16(),
+                "账户不存在",
+            )
+            .into_response(),
+            AppError::AccountCreateError => ApiResponse::error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
+                "账户创建失败",
+            )
+            .into_response(),
+            AppError::AccountPasswordError => ApiResponse::error(
                 StatusCode::UNAUTHORIZED,
                 StatusCode::UNAUTHORIZED.as_u16(),
-                "Wrong credentials",
+                "密码错误",
             )
             .into_response(),
-            AppError::MissingCredentials => ApiResponse::error(
-                StatusCode::BAD_REQUEST,
-                StatusCode::BAD_REQUEST.as_u16(),
-                "Missing credentials",
+            AppError::AccountDisabledError => ApiResponse::error(
+                StatusCode::FORBIDDEN,
+                StatusCode::FORBIDDEN.as_u16(),
+                "账户已被禁用",
             )
             .into_response(),
-            AppError::TokenCreation => ApiResponse::error(
+            AppError::AccountLockedError => ApiResponse::error(
+                StatusCode::LOCKED,
+                StatusCode::LOCKED.as_u16(),
+                "账号被锁定",
+            )
+            .into_response(),
+            AppError::TokenEncodeError => ApiResponse::error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                "Token creation error",
+                "Token编码失败",
             )
             .into_response(),
-            AppError::InvalidToken => ApiResponse::error(
-                StatusCode::BAD_REQUEST,
-                StatusCode::BAD_REQUEST.as_u16(),
-                "Invalid token",
-            )
-            .into_response(),
-            AppError::TokenGenerateError => ApiResponse::error(
+            AppError::TokenDecodeError => ApiResponse::error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                "ooken generate error",
+                "Token解码失败",
             )
             .into_response(),
-            AppError::PasswordHashError => ApiResponse::error(
+            AppError::PasswordHashError(_) => ApiResponse::error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                "hash password error",
-            )
-            .into_response(),
-            AppError::PasswordVerifiedError => ApiResponse::error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                "Verified password error",
-            )
-            .into_response(),
-            AppError::IdgeneratorError(e) => ApiResponse::error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                format!("hash password error: {e}"),
-            )
-            .into_response(),
-            AppError::UserCreateError => ApiResponse::error(
-                StatusCode::CONFLICT,
-                StatusCode::CONFLICT.as_u16(),
-                "Create User Error",
-            )
-            .into_response(),
-            AppError::UserGetError(_) => ApiResponse::error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                StatusCode::INTERNAL_SERVER_ERROR.as_u16(),
-                "Get User Error",
+                "Hash密码失败",
             )
             .into_response(),
         }
