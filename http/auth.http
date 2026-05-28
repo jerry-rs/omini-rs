@@ -19,9 +19,9 @@ Content-Type: application/json
 }
 
 
-> {% client.global.set("auth_token", response.body.data.access_token); %}
+> {% client.global.set("access_token", response.body.data.access_token); %}
 
 ### me
 GET http://localhost:1000/{{apiBase}}/auth/me
 Content-Type: application/json
-Authorization: Bearer {{auth_token}}
+Authorization: Bearer {{access_token}}

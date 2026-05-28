@@ -151,6 +151,7 @@ pub(crate) async fn register_handler(
 }
 
 /// me
+
 #[derive(Serialize)]
 pub(crate) struct MeResponse {
     pub(crate) uid: String,
@@ -160,7 +161,8 @@ pub(crate) struct MeResponse {
     pub(crate) email: Option<String>,
     pub(crate) phone: Option<String>,
     pub(crate) roles: Vec<String>,
-    pub(crate) perms: Vec<String>,
+    pub(crate) perms: Vec<Option<String>>,
+    pub(crate) menus: Vec<crate::models::Menu>,
 }
 
 pub(crate) async fn me_handler(
@@ -181,15 +183,20 @@ pub(crate) async fn me_handler(
         .map(|r|r.role_code.clone())
         .collect();
 
-    let perms = user.user_roles()
+    let menus = user.user_roles()
         .role_menu()
         .menu()
+        .filter_by_parent_id(None)
         .exec(&mut state.pool)
         .await
-        .map_err(|_|AppError::AccountPermsError)?
+        .map_err(|_|AppError::AccountPermsError)?;
+
+
+    let perms = menus
         .iter()
-        .map(|m|m.perms.clone().unwrap_or_default())
+        .map(|m|m.perms.clone())
         .collect::<Vec<_>>();
+
 
     Ok(ApiResponse::success(StatusCode::OK.as_u16(), MeResponse {
         uid: user.uid,
@@ -199,6 +206,7 @@ pub(crate) async fn me_handler(
         email: user.email,
         phone: user.phone,
         roles,
-        perms
+        perms,
+        menus
     }))
 }

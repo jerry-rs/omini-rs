@@ -126,7 +126,7 @@ pub(crate) struct Role {
 // ==========================================
 // 3. 菜单及权限模型 (sys_menu)
 // ==========================================
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, toasty::Model,serde::Serialize)]
 pub(crate) struct Menu {
 
     /// 菜单/权限ID
@@ -164,30 +164,38 @@ pub(crate) struct Menu {
     pub(crate) status: i8,
 
     /// 创建时间
+    #[serde(skip)]
     pub(crate) created_at: jiff::Timestamp,
 
     /// 创建人
+    #[serde(skip)]
     pub(crate) created_by: Option<String>,
 
     /// 更新人
+    #[serde(skip)]
     pub(crate) updated_by: Option<String>,
 
     /// 更新时间
+    #[serde(skip)]
     pub(crate) updated_at: jiff::Timestamp,
 
     /// 删除时间
+    #[serde(skip)]
     pub(crate) deleted_at: Option<jiff::Timestamp>,
 
     /// 删除人
+    #[serde(skip)]
     pub(crate) deleted_by: Option<String>,
 
     #[belongs_to(key = parent_id, references = id)]
+    #[serde(skip)]
     pub(crate) parent: toasty::BelongsTo<Menu>,
 
     #[has_many(pair = parent)]
     pub(crate) children: toasty::HasMany<Menu>,
 
     #[has_many]
+    #[serde(skip)]
     pub(crate) role_menus: toasty::HasMany<RoleMenu>,
 }
 
