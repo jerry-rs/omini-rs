@@ -1,9 +1,9 @@
 use crate::state::AppState;
 use axum::Router;
 use axum::routing::{get, post};
-use crate::handlers::auth::{login_handler, me_handler, register_handler};
-
-
+use crate::handlers::auth::login::login_handler;
+use crate::handlers::auth::me::me_handler;
+use crate::handlers::auth::register::register_handler;
 
 fn build_protected_routers() -> Router<AppState> {
     Router::new()
@@ -22,8 +22,8 @@ pub(crate) fn build_global_routers(state: AppState) -> Router {
     Router::new()
         .merge(build_protected_routers())
         .merge(build_public_routers())
-        .layer(tower_http::trace::TraceLayer::new_for_http())
         .layer(tower_http::cors::CorsLayer::permissive())
+        .layer(tower_http::trace::TraceLayer::new_for_http())
         .layer(
             tower_http::decompression::DecompressionLayer::new()
                 .zstd(true)
