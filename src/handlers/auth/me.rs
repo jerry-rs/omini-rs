@@ -1,15 +1,16 @@
-use axum::extract::State;
-use axum::http::StatusCode;
-use axum::response::IntoResponse;
-use serde::Serialize;
 use crate::error::AppError;
 use crate::extractors::auth::AuthPayload;
 use crate::handlers::ApiResponse;
 use crate::state::AppState;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
+use serde::{ Serialize};
 
 /// me
 
-#[derive(Serialize)]
+
+#[derive(Debug, Serialize)]
 pub(crate) struct MeResponse {
     pub(crate) uid: String,
     pub(crate) username: String,
@@ -26,44 +27,41 @@ pub(crate) async fn me_handler(
     State(mut state): State<AppState>,
     payload: AuthPayload,
 ) -> Result<impl IntoResponse, AppError> {
-    let user = crate::models::User::get_by_uid(&mut state.pool, &payload.uid)
-        .await
-        .map_err(|_| AppError::AccountNoFoundError)?;
-
-    let roles = crate::models::User::filter_by_uid(&payload.uid)
-        .user_roles()
-        .role()
+    let user = crate::models::User::filter_by_uid(&payload.uid)
+        .include(crate::models::User::fields().role())
+        .include(crate::models::User::fields().menu())
+        .first()
         .exec(&mut state.pool)
         .await
-        .map_err(|_|AppError::AccountNoFoundError)?
-        .iter()
-        .map(|r|r.role_code.clone())
+        .map_err(|_| AppError::AccountNoFoundError)?
+        .unwrap();
+
+    let role_code = user
+        .role
+        .into_inner()
+        .into_iter()
+        .map(|r| r.role_code)
         .collect();
-
-    let menus = user.user_roles()
-        .role_menu()
-        .menu()
-        .filter_by_parent_id(None)
-        .exec(&mut state.pool)
-        .await
-        .map_err(|_|AppError::AccountPermsError)?;
-
-
-    let perms = menus
-        .iter()
-        .map(|m|m.perms.clone())
+    let menus = user
+        .menu
+        .into_inner()
+        .into_iter()
+        .filter(|m| m.parent_id.is_none())
         .collect::<Vec<_>>();
 
-
-    Ok(ApiResponse::success(StatusCode::OK.as_u16(), MeResponse {
-        uid: user.uid,
-        username: user.username,
-        nickname: user.nickname,
-        avatar: user.avatar,
-        email: user.email,
-        phone: user.phone,
-        roles,
-        perms,
-        menus
-    }))
+    let perms = menus.iter().map(|m| m.perms.clone()).collect();
+    Ok(ApiResponse::success(
+        StatusCode::OK.as_u16(),
+        MeResponse {
+            uid: user.uid,
+            username: user.username,
+            nickname: user.nickname,
+            avatar: user.avatar,
+            email: user.email,
+            phone: user.phone,
+            roles: role_code,
+            perms,
+            menus,
+        },
+    ))
 }

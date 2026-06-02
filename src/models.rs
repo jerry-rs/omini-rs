@@ -2,6 +2,20 @@
 // ==========================================
 // 1. 用户模型 (sys_user)
 // ==========================================
+
+use serde::Serialize;
+
+/// 帐号状态（1:正常, 0:停用, -1:锁定）
+#[derive(toasty::Embed, Debug, PartialEq)]
+pub(crate) enum UserStatus{
+    #[column(variant = -1)]
+    Locked = -1,
+    #[column(variant = 0)]
+    Disabled = 0,
+    #[column(variant = 1)]
+    Normal = 1
+}
+
 #[derive(Debug, toasty::Model)]
 pub(crate) struct User {
 
@@ -37,7 +51,7 @@ pub(crate) struct User {
     pub(crate) phone: Option<String>,
 
     /// 帐号状态（1:正常, 0:停用, -1:锁定）
-    pub(crate) status: i8,
+    pub(crate) status: UserStatus,
 
     /// 创建时间
     pub(crate) created_at: jiff::Timestamp,
@@ -64,12 +78,29 @@ pub(crate) struct User {
     pub(crate) login_at: Option<jiff::Timestamp>,
 
     #[has_many]
-    pub(crate) user_roles: toasty::HasMany<UserRole>,
+    pub(crate) user_role : toasty::Deferred<Vec<UserRole>>,
+
+    #[has_many(via = user_role.role)]
+    pub(crate) role : toasty::Deferred<Vec<Role>>,
+
+    #[has_many(via = user_role.role.menu)]
+    pub(crate) menu: toasty::Deferred<Vec<Menu>>
 }
 
 // ==========================================
 // 2. 角色模型 (sys_role)
 // ==========================================
+
+
+/// 角色状态（1:正常, 0:停用）
+#[derive(Debug, toasty::Embed)]
+pub(crate) enum RoleStatus{
+    #[column(variant = 0)]
+    Disabled = 0,
+    #[column(variant = 1)]
+    Normal = 1,
+}
+
 #[derive(Debug, toasty::Model)]
 pub(crate) struct Role {
     /// 角色ID
@@ -93,7 +124,7 @@ pub(crate) struct Role {
     pub(crate) sort: i32,
 
     /// 角色状态（1:正常, 0:停用）
-    pub(crate) status: i8,
+    pub(crate) status: RoleStatus,
 
     /// 描述信息
     pub(crate) remark: Option<String>,
@@ -117,16 +148,19 @@ pub(crate) struct Role {
     pub(crate) deleted_by: Option<String>,
 
     #[has_many]
-    pub(crate) user_roles: toasty::HasMany<UserRole>,
+    pub(crate) user_role: toasty::Deferred<Vec<UserRole>>,
 
     #[has_many]
-    pub(crate) role_menus: toasty::HasMany<RoleMenu>,
+    pub(crate) role_menu : toasty::Deferred<Vec<RoleMenu>>,
+
+    #[has_many(via = role_menu.menu)]
+    pub(crate) menu: toasty::Deferred<Vec<Menu>>,
 }
 
 // ==========================================
 // 3. 菜单及权限模型 (sys_menu)
 // ==========================================
-#[derive(Debug, toasty::Model,serde::Serialize)]
+#[derive(Debug, toasty::Model,Serialize)]
 pub(crate) struct Menu {
 
     /// 菜单/权限ID
@@ -147,15 +181,15 @@ pub(crate) struct Menu {
     /// 路由地址（如：/user，仅C/M类型需要）
     pub(crate) menu_path: Option<String>,
 
+    /// 菜单图标
+    pub(crate) men_icon: Option<String>,
+
     /// 前端组件路径（仅C类型需要）
     pub(crate) component: Option<String>,
 
     /// 权限标识（如：sys:user:add, sys:user:delete）
     #[index]
     pub(crate) perms: Option<String>,
-
-    /// 菜单图标
-    pub(crate) icon: Option<String>,
 
     /// 显示顺序
     pub(crate) sort: i32,
@@ -164,39 +198,29 @@ pub(crate) struct Menu {
     pub(crate) status: i8,
 
     /// 创建时间
-    #[serde(skip)]
     pub(crate) created_at: jiff::Timestamp,
 
     /// 创建人
-    #[serde(skip)]
     pub(crate) created_by: Option<String>,
 
     /// 更新人
-    #[serde(skip)]
     pub(crate) updated_by: Option<String>,
 
     /// 更新时间
-    #[serde(skip)]
     pub(crate) updated_at: jiff::Timestamp,
 
     /// 删除时间
-    #[serde(skip)]
     pub(crate) deleted_at: Option<jiff::Timestamp>,
 
     /// 删除人
-    #[serde(skip)]
     pub(crate) deleted_by: Option<String>,
 
     #[belongs_to(key = parent_id, references = id)]
-    #[serde(skip)]
-    pub(crate) parent: toasty::BelongsTo<Menu>,
+    pub(crate) parent: toasty::Deferred<Menu>,
 
-    #[has_many(pair = parent)]
-    pub(crate) children: toasty::HasMany<Menu>,
+    #[has_many(via = parent)]
+    pub(crate) child: toasty::Deferred<Vec<Menu>>,
 
-    #[has_many]
-    #[serde(skip)]
-    pub(crate) role_menus: toasty::HasMany<RoleMenu>,
 }
 
 // ==========================================
@@ -227,14 +251,11 @@ pub(crate) struct UserRole {
     /// 更新信息
     pub(crate) updated_at: jiff::Timestamp,
 
-    #[belongs_to(key = user_id, references = id)]
-    pub(crate) user: toasty::BelongsTo<User>,
+    #[belongs_to(key=user_id, references = id)]
+    pub(crate) user:toasty::Deferred<User>,
 
-    #[belongs_to(key = role_id, references = id)]
-    pub(crate) role: toasty::BelongsTo<Role>,
-
-    #[belongs_to(key = role_id, references = role_id)]
-    pub(crate) role_menu: toasty::BelongsTo<RoleMenu>,
+    #[belongs_to(key=role_id, references = id)]
+    pub(crate) role:toasty::Deferred<Role>
 }
 
 // ==========================================
@@ -265,104 +286,10 @@ pub(crate) struct RoleMenu {
     /// 更新信息
     pub(crate) updated_at: jiff::Timestamp,
 
-    #[belongs_to(key = role_id, references = id)]
-    pub(crate) role: toasty::BelongsTo<Role>,
+    #[belongs_to(key=role_id, references = id)]
+    pub(crate) role:toasty::Deferred<Role>,
 
-    #[belongs_to(key = menu_id, references = id)]
-    pub(crate) menu: toasty::BelongsTo<Menu>,
-}
+    #[belongs_to(key=menu_id, references = id)]
+    pub(crate) menu:toasty::Deferred<Menu>
 
-// ==========================================
-// 6. 字典类型模型 (sys_dict_type)
-// ==========================================
-#[derive(Debug, toasty::Model)]
-pub(crate) struct DictType {
-
-    /// 主键ID
-    #[key]
-    #[auto]
-    pub(crate) id: u64,
-
-    /// 字典名称（如：用户状态）
-    pub(crate) dict_name: String,
-
-    /// 字典类型/编码（如：sys_user_status，唯一索引）
-    #[unique]
-    pub(crate) dict_type: String,
-
-    /// 状态（1:正常, 0:停用）
-    pub(crate) status: i8,
-
-    /// 备注信息
-    pub(crate) remark: Option<String>,
-
-    /// 创建时间
-    pub(crate) created_at: jiff::Timestamp,
-
-    /// 创建人
-    pub(crate) created_by: Option<String>,
-
-    /// 更新人
-    pub(crate) updated_by: Option<String>,
-
-    /// 更新信息
-    pub(crate) updated_at: jiff::Timestamp,
-
-    /// 优化：补充双向关联，允许从 DictType 一键 include 出对应的所有 DictData
-    #[has_many]
-    pub(crate) dict_data: toasty::HasMany<DictData>,
-}
-
-// ==========================================
-// 7. 字典数据模型 (sys_dict_data)
-// ==========================================
-#[derive(Debug, toasty::Model)]
-pub(crate) struct DictData {
-
-    /// 主键ID
-    #[key]
-    #[auto]
-    pub(crate) id: u64,
-
-    /// 字典类型（对应类型表的 dict_type）
-    #[index]
-    pub(crate) dict_type_id: u64,
-
-    /// 字典标签（前端显示的文本，如：正常、停用）
-    pub(crate) dict_label: String,
-
-    /// 字典键值（后端存储的值，如：1、0）
-    #[index]
-    pub(crate) dict_value: String,
-
-    /// 排序号
-    pub(crate) dict_sort: i32,
-
-    /// 表格回显样式（如：primary, success, danger）
-    pub(crate) list_class: Option<String>,
-
-    /// 是否默认（Y:是, N:否）
-    pub(crate) is_default: bool,
-
-    /// 状态（1:正常, 0:停用）
-    pub(crate) status: i8,
-
-    /// 备注信息
-    pub(crate) remark: Option<String>,
-
-    /// 创建时间
-    pub(crate) created_at: jiff::Timestamp,
-
-    /// 创建人
-    pub(crate) created_by: Option<String>,
-
-    /// 更新时间
-    pub(crate) updated_at: jiff::Timestamp,
-
-    /// 更新人
-    pub(crate) updated_by: Option<String>,
-
-    /// 优化：显式声明属于 DictType，方便 toasty 执行 `.include()` 预加载
-    #[belongs_to(key = dict_type_id, references = id)]
-    pub(crate) dict_type: toasty::BelongsTo<DictType>,
 }

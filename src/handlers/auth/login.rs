@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::AppError;
 use crate::extractors::auth::{AccessClaims, RefreshClaims};
 use crate::handlers::ApiResponse;
+use crate::models::UserStatus;
 use crate::state::AppState;
 use crate::utils::id::IdPrefix;
 
@@ -37,13 +38,12 @@ pub(crate) async fn login_handler(
         .await
         .map_err(|_| AppError::AccountNoFoundError)?;
 
-    if user.status != 1 {
+    if user.status != UserStatus::Normal {
         // 验证账户是否可用
-        if user.status == -1 {
+        if user.status == UserStatus::Locked {
             // 账户锁定
             return Err(AppError::AccountLockedError);
         }
-
         return Err(AppError::AccountDisabledError);
     }
     // 验证密码

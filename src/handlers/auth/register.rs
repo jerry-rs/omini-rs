@@ -4,6 +4,7 @@ use axum::response::IntoResponse;
 use serde::{Deserialize, Serialize};
 use crate::error::AppError;
 use crate::handlers::ApiResponse;
+use crate::models::UserStatus;
 use crate::state::AppState;
 use crate::utils::id::IdPrefix;
 
@@ -36,18 +37,18 @@ pub(crate) async fn register_handler(
     let uid = crate::utils::id::generate_uuid_v7_with_prefix(IdPrefix::User);
     let now = jiff::Timestamp::now();
     crate::models::User::create()
-        .uid(uid.clone())
+        .uid(&uid)
         .username(payload.username)
         .password(hash_password)
         .nickname(payload.nickname)
         .avatar(payload.avatar)
         .email(payload.email)
         .phone(payload.phone)
-        .status(1)
+        .status(UserStatus::Normal)
         .created_at(now)
-        .created_by(uid.clone())
+        .created_by(&uid)
         .updated_at(now)
-        .updated_by(uid.clone())
+        .updated_by(&uid)
         .deleted_at(None)
         .deleted_by(None)
         .login_ip(addr.ip().to_string())
@@ -55,7 +56,6 @@ pub(crate) async fn register_handler(
         .exec(&mut state.pool)
         .await
         .map_err(|_| AppError::AccountCreateError)?;
-
     Ok(ApiResponse::success(
         StatusCode::OK.as_u16(),
         RegisterResponse {
